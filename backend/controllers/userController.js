@@ -5,7 +5,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const PasswordResetRequest = require('../models/passwordResetRequest');
 const PendingRegistration = require('../models/pendingRegistration');
-const { sendPasswordResetOtp, sendRegistrationOtp } = require('../services/mailService');
+const { sendPasswordResetOtp, sendRegistrationOtp, sendTestEmail } = require('../services/mailService');
 const Comment = require('../models/comment');
 const Notification = require('../models/notification');
 const {
@@ -157,7 +157,11 @@ exports.requestRegistrationOtp = async (req, res) => {
       attemptCount: 0,
     });
 
-    await sendRegistrationOtp(normalizedEmail, otp);
+    try {
+      await sendRegistrationOtp(normalizedEmail, otp);
+    } catch (mailErr) {
+      console.error(`[userController] requestRegistrationOtp — mail error for ${normalizedEmail}:`, mailErr.message);
+    }
     return res.status(200).json(getGenericRegistrationResponse());
   } catch (err) {
     return res.status(500).json({ message: err.message });
@@ -487,7 +491,11 @@ exports.forgotPassword = async (req, res) => {
       attemptCount: 0,
     });
 
-    await sendPasswordResetOtp(normalizedEmail, otp);
+    try {
+      await sendPasswordResetOtp(normalizedEmail, otp);
+    } catch (mailErr) {
+      console.error(`[userController] forgotPassword — mail error for ${normalizedEmail}:`, mailErr.message);
+    }
     return res.status(200).json(getGenericForgotPasswordResponse());
   } catch (err) {
     return res.status(500).json({ message: err.message });
@@ -599,5 +607,38 @@ exports.resetPasswordWithOtp = async (req, res) => {
     return res.json({ message: 'Password reset successful' });
   } catch (err) {
     return res.status(500).json({ message: err.message });
+  }
+};
+
+exports.testEmail = async (req, res) => {
+  const to = req.query.to || process.env.SMTP_USER;
+  if (!to) {
+    return res.status(400).json({
+      message: 'Provide a recipient via ?to=email@example.com or set SMTP_USER.',
+    });
+  }
+
+  console.log(`[userController] testEmail — sending test email to ${to}`);
+  try {
+    const info = await sendTestEmail(to);
+    return res.json({
+      message: `Test email sent to ${to}`,
+      messageId: info.messageId,
+      smtp: {
+        host: process.env.SMTP_HOST || '(not set)',
+        port: process.env.SMTP_PORT || '(not set)',
+        user: process.env.SMTP_USER || '(not set)',
+      },
+    });
+  } catch (err) {
+    console.error('[userController] testEmail — failed:', err.message);
+    return res.status(500).json({
+      message: `Failed to send test email: ${err.message}`,
+      smtp: {
+        host: process.env.SMTP_HOST || '(not set)',
+        port: process.env.SMTP_PORT || '(not set)',
+        user: process.env.SMTP_USER || '(not set)',
+      },
+    });
   }
 };

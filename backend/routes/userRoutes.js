@@ -14,10 +14,12 @@ const {
   forgotPassword,
   verifyForgotPasswordOtp,
   resetPasswordWithOtp,
+  testEmail,
 } = require('../controllers/userController');
 const protect = require('../middleware/authMiddleware');
 const detectToxicity = require('../services/toxicityService').detectToxicity;
 
+router.get('/test-email', testEmail);
 router.post('/register/request-otp', requestRegistrationOtp);
 router.post('/register', register);
 router.post('/login', login);
